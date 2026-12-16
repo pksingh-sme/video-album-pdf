@@ -75,6 +75,7 @@ class RewriteIn(BaseModel):
 
 class DetailsIn(BaseModel):
     read_if_missing: bool = False
+    fields: list[str] | None = None
 
 
 class ChapterPatch(BaseModel):
@@ -281,8 +282,11 @@ def moment_image(moment_id: int, db: Session = Depends(get_db)) -> FileResponse:
 @router.post("/storybooks/{storybook_id}/details", response_model=JobOut)
 def book_details(storybook_id: int, body: DetailsIn, db: Session = Depends(get_db)) -> JobOut:
     book = _book_or_404(db, storybook_id)
+    allowed = {"title", "subtitle", "introduction", "closing"}
+    if body.fields is not None and (not body.fields or set(body.fields) - allowed):
+        raise HTTPException(400, "Book details fields must be title, subtitle, introduction, or closing.")
     try:
-        job = start_book_details(db, book, read_if_missing=body.read_if_missing)
+        job = start_book_details(db, book, read_if_missing=body.read_if_missing, only=body.fields)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     except ImportBusy:

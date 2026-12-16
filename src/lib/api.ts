@@ -96,8 +96,11 @@ export const api = {
   deleteStorybook: (id: number) => request<{ removed: boolean }>(`/api/storybooks/${id}`, { method: "DELETE" }),
   analyzeStorybook: (id: number) => request<Job>(`/api/storybooks/${id}/analyze`, { method: "POST" }),
   narrateStorybook: (id: number) => request<Job>(`/api/storybooks/${id}/narrate`, { method: "POST" }),
-  suggestBookDetails: (id: number, readIfMissing: boolean) =>
-    request<Job>(`/api/storybooks/${id}/details`, { method: "POST", body: JSON.stringify({ read_if_missing: readIfMissing }) }),
+  suggestBookDetails: (id: number, readIfMissing: boolean, fields?: string[]) =>
+    request<Job>(`/api/storybooks/${id}/details`, {
+      method: "POST",
+      body: JSON.stringify({ read_if_missing: readIfMissing, ...(fields && fields.length ? { fields } : {}) }),
+    }),
   approveBookDetails: (id: number) => request<Storybook>(`/api/storybooks/${id}/details/approve`, { method: "POST" }),
   rereadMoment: (id: number) => request<Storybook>(`/api/moments/${id}/reread`, { method: "POST" }),
   testVision: () => request<{ ok: boolean; model: string; detail: string; observation: string }>("/api/vision/test", { method: "POST" }),

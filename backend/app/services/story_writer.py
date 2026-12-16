@@ -163,23 +163,24 @@ def suggest_book_fields(db: Session, facts: list[dict], style: str) -> dict:
     }
 
 
-def apply_book_details(book: Storybook, suggestion: dict) -> list[str]:
+def apply_book_details(book: Storybook, suggestion: dict, only: set[str] | None = None) -> list[str]:
     """Fill unlocked book details. Locked text and every photograph stay as they are."""
     written: list[str] = []
+    wanted = only or {"title", "subtitle", "introduction", "closing"}
     title = (suggestion.get("title") or "").strip()
-    if not book.title_locked and title:
+    if "title" in wanted and not book.title_locked and title:
         book.title = title[:180]
         written.append("title")
     subtitle = (suggestion.get("subtitle") or "").strip()
-    if not book.subtitle_locked and subtitle:
+    if "subtitle" in wanted and not book.subtitle_locked and subtitle:
         book.subtitle = subtitle[:180]
         written.append("subtitle")
     introduction = (suggestion.get("introduction") or "").strip()
-    if not book.intro_locked and introduction:
+    if "introduction" in wanted and not book.intro_locked and introduction:
         book.description = introduction[:4000]
         written.append("introduction")
     closing = (suggestion.get("closing") or "").strip()
-    if not book.closing_locked and closing:
+    if "closing" in wanted and not book.closing_locked and closing:
         book.closing = closing[:2000]
         written.append("closing")
     if written:

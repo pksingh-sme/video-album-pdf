@@ -144,6 +144,15 @@ def test_book_details_keep_locked_text_and_refuse_mood(monkeypatch):
     again = apply_book_details(book, suggestion)
     assert again == []
     assert book.subtitle_locked
+    book.subtitle_locked = False
+    book.subtitle = "Keep the subtitle"
+    one = apply_book_details(book, suggestion, {"title"})
+    assert one == []
+    assert book.subtitle == "Keep the subtitle"
+    book.title_locked = False
+    replaced = apply_book_details(book, suggestion, {"subtitle"})
+    assert replaced == ["subtitle"]
+    assert book.title == "Working title"
 
 
 def test_locked_text_is_not_replaced():

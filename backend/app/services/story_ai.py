@@ -28,7 +28,7 @@ import numpy as np
 import cv2
 
 
-def start_book_details(db: Session, book: Storybook, *, read_if_missing: bool = False):
+def start_book_details(db: Session, book: Storybook, *, read_if_missing: bool = False, only: list[str] | None = None):
     """Suggest the title, subtitle, introduction, and closing from saved notes.
 
     Pictures are read only when this is the first pass and a frame has no note.
@@ -43,14 +43,14 @@ def start_book_details(db: Session, book: Storybook, *, read_if_missing: bool = 
     job = acquire_job(db, kind="details", message=message)
     threading.Thread(
         target=_book_details,
-        args=(book.id, job.id, read_if_missing),
+        args=(book.id, job.id, read_if_missing, tuple(only or ())),
         name=f"details-{book.id}",
         daemon=True,
     ).start()
     return job
 
 
-def _book_details(storybook_id: int, job_id: str, read_if_missing: bool) -> None:
+def _book_details(storybook_id: int, job_id: str, read_if_missing: bool, only: tuple[str, ...] = ()) -> None:
     from app.services.story_writer import _fact, _style, apply_book_details, suggest_book_fields
 
     db = SessionLocal()
@@ -92,9 +92,9 @@ def _book_details(storybook_id: int, job_id: str, read_if_missing: bool) -> None
         _message(db, job_id, "Writing the title, subtitle, introduction, and closing")
         facts = [_fact(moment, readings.get(moment.id)) for moment in moments]
         suggestion = suggest_book_fields(db, facts, _style(book))
-        written = apply_book_details(book, suggestion)
+        written = apply_book_details(book, suggestion, set(only) or None)
         if not written:
-            book.details_note = "Every book detail is locked, so nothing was replaced. Unlock a field to regenerate it."
+            book.details_note = "Every requested book detail is locked, so nothing was replaced. Unlock a field to regenerate it."
         book.updated_at = utcnow()
         db.commit()
         if written:
