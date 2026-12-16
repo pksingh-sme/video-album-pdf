@@ -158,7 +158,9 @@ class Moment(Base):
     caption_locked: Mapped[bool] = mapped_column(Boolean, default=False)
     essay_title: Mapped[str] = mapped_column(Text, default="")
     essay_body: Mapped[str] = mapped_column(Text, default="")
+    title_locked: Mapped[bool] = mapped_column(Boolean, default=False)
     story_locked: Mapped[bool] = mapped_column(Boolean, default=False)
+    comparison_note: Mapped[str] = mapped_column(Text, default="")
     is_cover: Mapped[bool] = mapped_column(Boolean, default=False)
 
     storybook: Mapped[Storybook] = relationship(back_populates="moments")

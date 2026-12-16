@@ -15,12 +15,14 @@ from pypdf import PdfReader
 
 from app.main import app
 from app.services.media import tool_path
+from app.services.story_ai import _trim_loop, generic_only, parse_observation, reading_is_current, VISION_PROMPT_VERSION
 from app.services.story_writer import (
     _acceptable,
     _apply,
     _local_book,
     _local_photo,
     _title_from,
+    _usable_title,
     apply_book_details,
     approve_book_details,
     build_plan,
@@ -29,6 +31,32 @@ from app.services.story_writer import (
 )
 
 FFMPEG = tool_path("ffmpeg")
+
+
+def test_photograph_notes_reject_shape_lists_and_stale_readings():
+    sample = (
+        "Subject: Residential street beside a lake\n"
+        "Setting: Suburban neighbourhood\n"
+        "Objects: houses, road, trees, mountains\n"
+        "Action: none\n"
+        "Detail: flowering shrubs\n"
+        "Unclear: none"
+    )
+    parsed = parse_observation(sample)
+    assert "street" in parsed["main_subject"].lower()
+    assert "houses" in parsed["visible_objects"]
+    assert "flowering shrubs" in parsed["distinctive_details"]
+    looped = "urn, tree, house, fence, car, " + ", ".join(["tree", "house"] * 20)
+    assert _trim_loop(looped) == "urn, tree, house, fence, car"
+    assert generic_only("urns, circles, and rectangles")
+    assert generic_only("A red circle on a green field") is False
+    assert _usable_title("Image 181", "A residential street beside a lake") != "Image 181"
+    stale = {"mtime_ns": 5, "prompt_version": "colors"}
+    assert reading_is_current(stale, "moondream:latest", "vision", 5, "moondream:latest") is False
+    current = {"mtime_ns": 5, "prompt_version": VISION_PROMPT_VERSION}
+    assert reading_is_current(current, "moondream:latest", "vision", 5, "moondream:latest") is True
+    padded = {"title": "A Street", "body": "The scene has not changed. Houses stand along the road."}
+    assert _acceptable(padded, "Houses stand along the road") is False
 
 
 def test_titles_come_from_the_observation_and_bad_drafts_are_refused():
@@ -158,6 +186,7 @@ def test_book_details_keep_locked_text_and_refuse_mood(monkeypatch):
 def test_locked_text_is_not_replaced():
     moment = SimpleNamespace(
         id=7,
+        title_locked=True,
         story_locked=True,
         caption_locked=True,
         caption="Keep this",
@@ -185,6 +214,16 @@ def test_locked_text_is_not_replaced():
     assert moment.essay_title == "My title"
     assert moment.essay_body == "My paragraph"
     assert moment.caption == "Keep this"
+    moment.story_locked = False
+    _apply(book, [moment], draft, set(), scope="all")
+    assert moment.essay_title == "My title"
+    assert moment.essay_body == "Replacement body"
+    moment.title_locked = False
+    moment.story_locked = True
+    moment.essay_body = "My paragraph"
+    _apply(book, [moment], draft, set(), scope="all")
+    assert moment.essay_title == "Replacement"
+    assert moment.essay_body == "My paragraph"
     assert book.description == "Hello"
     assert book.closing == "Ends here."
 

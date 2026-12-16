@@ -63,6 +63,7 @@ class MomentPatch(BaseModel):
     caption_locked: bool | None = None
     essay_title: str | None = None
     essay_body: str | None = None
+    title_locked: bool | None = None
     story_locked: bool | None = None
     selected: bool | None = None
     is_cover: bool | None = None
@@ -221,12 +222,14 @@ def patch_moment(moment_id: int, body: MomentPatch, db: Session = Depends(get_db
         moment.caption_locked = True
     if body.essay_title is not None:
         moment.essay_title = body.essay_title.strip()
-        moment.story_locked = True
+        moment.title_locked = True
     if body.essay_body is not None:
         moment.essay_body = body.essay_body.strip()
         moment.story_locked = True
     if body.caption_locked is not None:
         moment.caption_locked = body.caption_locked
+    if body.title_locked is not None:
+        moment.title_locked = body.title_locked
     if body.story_locked is not None:
         moment.story_locked = body.story_locked
     if body.selected is not None:

@@ -6,6 +6,7 @@ inside the vision notes. Otherwise the essay is arranged from those notes.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import threading
@@ -53,6 +54,19 @@ _BANNED = (
     "reminder of",
     "beauty and",
     "journey of",
+)
+_PAD = (
+    "the scene has not changed",
+    "the scene continues",
+    "the scene remains",
+    "remains unchanged",
+    "recurring visible",
+    "nothing further is visible",
+    "nothing further is named",
+    "the notes end there",
+    "a collection of colors",
+    "a collection of colours",
+    "collection of shapes",
 )
 _FLOURISH = (
     "mesmeriz",
@@ -105,8 +119,10 @@ def start_rewrite(db: Session, book: Storybook, *, moment_id: int | None = None,
         moment = db.get(Moment, moment_id)
         if moment is None or moment.storybook_id != book.id:
             raise ValueError("Photograph not found in this story.")
-        if moment.story_locked:
-            raise ValueError("This photograph is locked. Unlock it before rewriting.")
+        title_locked = bool(getattr(moment, "title_locked", False))
+        story_locked = bool(getattr(moment, "story_locked", False))
+        if title_locked and story_locked:
+            raise ValueError("The title and story are locked. Unlock one before rewriting.")
     job = acquire_job(db, kind="narrate", message="Rewriting the essay")
     threading.Thread(
         target=_rewrite,
@@ -214,7 +230,7 @@ def compose(db: Session, facts: list[dict], style: str, length: str, model: str 
         for photo in photos:
             parsed = _ask_photo(db, chosen, photo, style, length, plan)
             if parsed and _acceptable(parsed, photo["evidence"]):
-                photo["title"] = parsed["title"]
+                photo["title"] = _usable_title(parsed["title"], photo["evidence"])
                 photo["caption"] = parsed["caption"] or photo["caption"]
                 photo["body"] = parsed["body"]
                 accepted += 1
@@ -308,10 +324,10 @@ def _apply(
             continue
         if only_ids is not None and moment.id not in only_ids:
             continue
-        if moment.story_locked:
-            continue
-        moment.essay_title = photo["title"][:160]
-        moment.essay_body = photo["body"][:2500]
+        if not bool(getattr(moment, "title_locked", False)):
+            moment.essay_title = photo["title"][:160]
+        if not bool(getattr(moment, "story_locked", False)):
+            moment.essay_body = photo["body"][:2500]
         if not moment.caption_locked and not (moment.caption or "").strip():
             moment.caption = photo["caption"][:280]
     if scope != "all":
@@ -373,7 +389,7 @@ def _fact(moment: Moment, reading: MomentReading | None) -> dict:
         text = (moment.caption or "").strip() or "Nothing in this frame was identified."
         source = "none"
     else:
-        text = _visible(reading.summary or reading.subject or "")
+        text = _observation(reading)
         source = reading.source
     return {
         "moment_id": moment.id,
@@ -384,6 +400,31 @@ def _fact(moment: Moment, reading: MomentReading | None) -> dict:
     }
 
 
+def _observation(reading: MomentReading) -> str:
+    try:
+        payload = json.loads(reading.payload or "{}")
+    except json.JSONDecodeError:
+        payload = {}
+    subject = str(payload.get("main_subject") or "").strip()
+    if payload.get("prompt_version") and subject:
+        parts = [subject]
+        environment = str(payload.get("environment") or "").strip()
+        if environment and environment.lower() not in {"not evident", "unclear", "none"} and environment.lower() not in subject.lower():
+            parts.append(environment)
+        objects = [str(item).strip() for item in payload.get("visible_objects") or [] if str(item).strip()]
+        fresh = [item for item in objects if item.lower() not in subject.lower()]
+        if fresh:
+            parts.append("with " + ", ".join(fresh[:6]))
+        activity = str(payload.get("visible_activity") or "").strip()
+        if activity and activity.lower() not in {"not identified", "none", "unclear"}:
+            parts.append(activity)
+        details = [str(item).strip() for item in payload.get("distinctive_details") or [] if str(item).strip()]
+        if details:
+            parts.append(details[0])
+        return ". ".join(part.rstrip(".") for part in parts)
+    return _visible(reading.summary or reading.subject or "")
+
+
 def _visible(text: str) -> str:
     cleaned = re.sub(r"^At\s+\d+:\d+\.\s*", "", (text or "").strip(), flags=re.IGNORECASE)
     return re.sub(r"\s+", " ", cleaned).strip()
@@ -391,25 +432,14 @@ def _visible(text: str) -> str:
 
 def _local_photo(fact: dict, facts: list[dict], index: int, style: str, length: str) -> dict:
     evidence = fact["text"].strip().rstrip(".")
-    subject = evidence[:1].upper() + evidence[1:] if evidence else "An unnamed view"
-    lower = evidence[:1].lower() + evidence[1:] if evidence else "an unnamed view"
-    title = _title_from(evidence)
-    caption = " ".join(evidence.split()[:12])
-    sentences = [_lead(subject, lower, style, index)]
-    extra = _split_detail(evidence)
-    if extra:
-        sentences.append(extra)
-    elif length != "concise":
-        sentences.append("The notes end there. A longer account would have to add something the frame does not show.")
-    prev = facts[index - 1] if index else None
-    nxt = facts[index + 1] if index + 1 < len(facts) else None
-    if prev is not None:
-        if prev["scene_index"] == fact["scene_index"]:
-            sentences.append("It belongs with the previous photograph: the scene has not changed.")
-        else:
-            sentences.append("The scene changes with this photograph, so it should not be read as the same moment as the one before it.")
-    if nxt is not None and nxt["scene_index"] != fact["scene_index"]:
-        sentences.append("The next photograph leaves this scene.")
+    clause = _title_clause(evidence)
+    subject = clause[:1].upper() + clause[1:] if clause else "An unnamed view"
+    title = _usable_title(_title_from(clause), clause)
+    caption = " ".join(clause.split()[:12])
+    sentences = [f"{subject}."]
+    rest = evidence[len(clause):].strip(" .")
+    if rest:
+        sentences.append(rest[:1].upper() + rest[1:] + ".")
     return {
         "moment_id": fact["moment_id"],
         "scene_index": fact["scene_index"],
@@ -525,8 +555,21 @@ def _group(facts: list[dict]) -> list[list[dict]]:
     return groups or [[]]
 
 
+def _title_clause(evidence: str) -> str:
+    clause = re.split(r"\.\s+", evidence, maxsplit=1)[0].strip()
+    return clause or evidence
+
+
+def _usable_title(title: str, evidence: str) -> str:
+    cleaned = title.strip().strip("\"'")
+    if not cleaned or re.fullmatch(r"(image|photo|photograph)\s*#?\d+", cleaned, flags=re.IGNORECASE) or re.fullmatch(r"\d+", cleaned):
+        return _title_from(_title_clause(evidence))
+    return cleaned
+
+
 def _title_from(evidence: str) -> str:
     sentence = evidence.split(".")[0].strip()
+    sentence = re.sub(r"^(a|an|the)\s+view\s+of\s+", "", sentence, flags=re.IGNORECASE)
     match = re.search(r"\bwith\s+(?:a|an|the)\s+(.+)$", sentence, flags=re.IGNORECASE)
     phrase = match.group(1).strip() if match and len(match.group(1).split()) >= 2 else sentence
     words = [word.strip(",;:") for word in phrase.split() if word.strip(",;:")][:6]
@@ -561,7 +604,7 @@ def build_plan(facts: list[dict]) -> str:
     for index, fact in enumerate(facts, start=1):
         if index > 1:
             same = fact["scene_index"] == facts[index - 2]["scene_index"]
-            lines.append("The scene continues." if same else "The scene changes here.")
+            lines.append("Same scene number. Do not comment on that." if same else "The scene number changes. Do not invent a reason.")
         lines.append(f"{index}. {fact['text']}")
         if len(fact["text"].split()) < 18 or "not identified" in fact["text"].lower():
             lines.append("This note is thin. Do not lengthen it with guesses.")
@@ -571,9 +614,11 @@ def build_plan(facts: list[dict]) -> str:
 def _acceptable(parsed: dict, evidence: str) -> bool:
     body = str(parsed.get("body") or parsed.get("introduction") or "")
     blob = " ".join(str(parsed.get(key) or "") for key in ("title", "body", "introduction", "closing", "caption")).lower()
+    evidence_lower = evidence.lower()
     if any(phrase in blob for phrase in _BANNED):
         return False
-    evidence_lower = evidence.lower()
+    if any(phrase in blob and phrase not in evidence_lower for phrase in _PAD):
+        return False
     if any(phrase in blob and phrase not in evidence_lower for phrase in _FLOURISH):
         return False
     if " like a " in blob and " like a " not in evidence_lower:
@@ -587,6 +632,9 @@ def _acceptable(parsed: dict, evidence: str) -> bool:
     overlap = evidence_words & draft_words
     needed = 1 if len(evidence_words) < 3 else 2
     if len(overlap) < needed:
+        return False
+    extra = draft_words - evidence_words
+    if len(extra) > 3:
         return False
     if len(blob.split()) > max(90, len(evidence.split()) * 8) and len(overlap) < 3:
         return False
@@ -610,15 +658,15 @@ def _words(text: str) -> set[str]:
 def _ask_photo(db: Session, model: str, photo: dict, style: str, length: str, plan: str) -> dict | None:
     ceiling = _ceiling(photo["evidence"], length)
     prompt = (
-        "You edit a photo book. Rewrite the observation in plain sentences a reader would want to finish. "
-        "Use only the plan. Do not add people, places, dates, emotions, or events that the plan does not state. "
-        "Do not use metaphors. Do not say that colors dance, shimmer, or unfold. Do not praise the picture. "
-        "Do not copy the observation twice. Do not start with 'This image' or 'In this picture'. "
+        "You edit a photo book. Write a photograph title, a one-line caption, and a story of 2 to 4 sentences. "
+        "Use only concrete nouns from the observation. Do not add objects, people, places, or actions that it does not state. "
+        "Do not say the scene has not changed, that nothing further is visible, or that the picture is a collection of colors and shapes. "
+        "Do not use metaphors or praise. Do not start with 'This image'. The title must name the subject, never a picture number. "
         f"Style: {STYLE_LABELS.get(style, style)}. "
         f"Write at most {ceiling} words. If the plan says the note is thin, stop well short of that.\n"
         f"{plan}\n"
-        f"Write photograph {photo.get('moment_id', '')}. Observation: {photo['evidence']}\n"
-        "Reply in exactly this shape:\nTITLE: a short title taken from the observation\nCAPTION: one line\nBODY: the paragraph"
+        f"Observation: {photo['evidence']}\n"
+        "Reply in exactly this shape:\nTITLE: a short title taken from the observation\nCAPTION: one line\nBODY: 2 to 4 sentences"
     )
     raw = _chat(db, model, prompt, min(480, ceiling * 3))
     return _parse_photo(raw) if raw else None

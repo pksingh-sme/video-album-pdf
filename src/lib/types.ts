@@ -106,7 +106,9 @@ export type Moment = {
   caption_locked: boolean
   essay_title: string
   essay_body: string
+  title_locked: boolean
   story_locked: boolean
+  comparison_note: string
   is_cover: boolean
   image_url: string
   reading: MomentReading | null

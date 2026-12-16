@@ -48,6 +48,8 @@ def init_db() -> None:
     _add_column_if_missing("moments", "essay_title", "TEXT NOT NULL DEFAULT ''")
     _add_column_if_missing("moments", "essay_body", "TEXT NOT NULL DEFAULT ''")
     _add_column_if_missing("moments", "story_locked", "INTEGER NOT NULL DEFAULT 0")
+    _add_column_if_missing("moments", "title_locked", "INTEGER NOT NULL DEFAULT 0")
+    _add_column_if_missing("moments", "comparison_note", "TEXT NOT NULL DEFAULT ''")
     _add_column_if_missing("storybooks", "subtitle", "TEXT NOT NULL DEFAULT ''")
     _add_column_if_missing("storybooks", "closing", "TEXT NOT NULL DEFAULT ''")
     _add_column_if_missing("storybooks", "writing_style", "TEXT NOT NULL DEFAULT 'essay'")

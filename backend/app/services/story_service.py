@@ -59,7 +59,9 @@ def serialize_moment(moment: Moment, reading=None) -> dict:
         "caption_locked": bool(getattr(moment, "caption_locked", False)),
         "essay_title": getattr(moment, "essay_title", "") or "",
         "essay_body": getattr(moment, "essay_body", "") or "",
+        "title_locked": bool(getattr(moment, "title_locked", False)),
         "story_locked": bool(getattr(moment, "story_locked", False)),
+        "comparison_note": getattr(moment, "comparison_note", "") or "",
         "is_cover": bool(moment.is_cover),
         "image_url": f"/api/moments/{moment.id}/image",
         "reading": None

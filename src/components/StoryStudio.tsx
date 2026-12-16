@@ -35,8 +35,8 @@ function adoptCaptions(current: Storybook | null, next: Storybook): Storybook {
       if (!previous) return item
       return {
         ...item,
-        caption: previous.caption ? previous.caption : item.caption,
-        essay_title: previous.story_locked ? previous.essay_title : item.essay_title,
+        caption: previous.caption_locked ? previous.caption : item.caption,
+        essay_title: previous.title_locked ? previous.essay_title : item.essay_title,
         essay_body: previous.story_locked ? previous.essay_body : item.essay_body,
       }
     }),
@@ -724,7 +724,7 @@ function FrameCard({
   busy: boolean
   onSeek: () => void
   onToggle: () => void
-  onPatch: (patch: { selected?: boolean; is_cover?: boolean; story_locked?: boolean; caption_locked?: boolean }) => void
+  onPatch: (patch: { selected?: boolean; is_cover?: boolean; story_locked?: boolean; title_locked?: boolean; caption_locked?: boolean }) => void
   onCaption: (caption: string) => void
   onEssay: (patch: Partial<Moment>) => void
   onEssayBlur: (patch: { essay_title?: string; essay_body?: string }) => void
@@ -743,6 +743,7 @@ function FrameCard({
           <span>Scene {moment.scene_index + 1}</span>
         </div>
         <p className="line-clamp-2 min-h-10 text-sm leading-snug">{frameNote(moment)}</p>
+        {moment.comparison_note && <p className="text-xs leading-snug text-muted-foreground">{moment.comparison_note}</p>}
         <div className="mt-auto flex items-center justify-between gap-2">
           <button type="button" className={`rounded-full px-2.5 py-1 text-xs ${moment.selected ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}`} onClick={() => onPatch({ selected: !moment.selected })}>
             {moment.selected ? "Included" : "Excluded"}
@@ -770,10 +771,15 @@ function FrameCard({
             <Textarea className="min-h-16 text-sm" value={moment.caption} aria-label="Caption" placeholder={moment.scene_change ? "Scene change" : "Representative frame"} onChange={(event) => onCaption(event.target.value)} />
             <div className="flex flex-wrap gap-1">
               <Button size="sm" variant="ghost" disabled={busy} onClick={onReread}>Retry vision</Button>
-              <Button size="sm" variant="ghost" disabled={busy || moment.story_locked} onClick={onRewrite}>Rewrite</Button>
+              <Button size="sm" variant="ghost" disabled={busy || (moment.story_locked && moment.title_locked)} onClick={onRewrite}>Rewrite</Button>
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => onPatch({ caption_locked: !moment.caption_locked })}>
                 {moment.caption_locked ? "Unlock caption" : "Lock caption"}
               </Button>
+              {moment.selected && (
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => onPatch({ title_locked: !moment.title_locked })}>
+                  {moment.title_locked ? "Unlock title" : "Lock title"}
+                </Button>
+              )}
               {moment.selected && (
                 <Button size="sm" variant="ghost" disabled={busy} onClick={() => onPatch({ story_locked: !moment.story_locked })}>
                   {moment.story_locked ? "Unlock story" : "Lock story"}
