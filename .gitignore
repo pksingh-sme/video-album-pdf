@@ -1,0 +1,14 @@
+node_modules/
+dist/
+src-tauri/target/
+backend/.venv/
+backend/**/__pycache__/
+backend/.pytest_cache/
+.pytest_cache/
+.build-tmp/
+.npm-cache/
+*.mp4
+*.mkv
+*.mov
+.DS_Store
+Thumbs.db

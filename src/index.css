@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI Variable", "Segoe UI", sans-serif;
+  --font-serif: "Palatino Linotype", Palatino, Georgia, serif;
+  --color-background: #12100e;
+  --color-foreground: #f6f1e8;
+  --color-card: #1c1916;
+  --color-primary: #e0a45a;
+  --color-primary-foreground: #1a1208;
+  --color-secondary: #2a2520;
+  --color-secondary-foreground: #f6f1e8;
+  --color-muted-foreground: #b3a89c;
+  --color-accent: #342d26;
+  --color-accent-foreground: #f6f1e8;
+  --color-border: #3c342c;
+  --color-ring: #e0a45a;
+  --color-destructive: #c4543a;
+}
+
+html.light {
+  --color-background: #f6f3ee;
+  --color-foreground: #1c1916;
+  --color-card: #fffdf9;
+  --color-primary: #8a5a22;
+  --color-primary-foreground: #fffaf3;
+  --color-secondary: #efe8dc;
+  --color-secondary-foreground: #1c1916;
+  --color-muted-foreground: #6f655b;
+  --color-accent: #e7dfd2;
+  --color-accent-foreground: #1c1916;
+  --color-border: #ddd4c6;
+  --color-ring: #8a5a22;
+  --color-destructive: #a33b28;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
