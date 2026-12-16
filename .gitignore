@@ -12,3 +12,5 @@ backend/.pytest_cache/
 *.mov
 .DS_Store
 Thumbs.db
+ENVIRONMENT_REPORT.md
+PROJECT_STATUS.md
