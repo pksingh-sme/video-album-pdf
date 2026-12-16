@@ -8,7 +8,7 @@ A local video library and photo-story studio. It runs in the browser on this com
 - Browse, search, favorite, tag, and group videos into albums.
 - Play a video from its original path.
 - Ask a local Ollama model for a short description. A vision-capable model can see frames. Other models get a metadata note. The app does not download models.
-- Turn a video into a photo story: sample distinctive frames, drop near-duplicates, edit the sequence, and export a PDF.
+- Turn a video into a photo story: look through the whole video, drop near-duplicates, choose a balanced set of highlights, edit the sequence, and export a PDF.
 
 ## Run the web app
 
@@ -28,8 +28,8 @@ Open `http://localhost:1420`. Paste a folder path to import. The library engine 
 
 1. Choose **Storybook** in the sidebar.
 2. Search for a video already in the library.
-3. Pick Quick, Balanced, or Detailed analysis, and how many highlights you want (6, 10, 15, 20, or any number from 1 to 40).
-4. Review the frames. Timestamps, scene numbers, and labels such as “Representative” and “Scene change” describe the picture. Sharpness is a quality signal, not proof that an event happened.
+3. Pick Quick, Balanced, or Detailed analysis, and how many highlights you want (6, 10, 15, 20, or any number from 1 to 40). Analysis looks at the beginning, middle, and end. The highlight count chooses among the candidates it found. It does not stop the search after the opening.
+4. Review the frames. Timestamps, scene numbers, and labels such as “Representative” and “Scene change” describe the picture. Sharpness and exposure are quality signals, not proof that an event happened.
 5. Keep, remove, reorder, and caption the frames. Star one frame to use it on the cover.
 6. Choose a design: Cinematic Story, Travel Journal, Minimal Photo Book, or Contact Sheet. Choose A4 portrait or landscape, and screen or print quality.
 7. Choose a writing style and length. The default is Elegant Photo Essay, Detailed. The other styles are Travel Magazine, Cinematic Narrative, Personal Memories, Nature & Discovery, and Documentary.
@@ -40,7 +40,7 @@ Open `http://localhost:1420`. Paste a folder path to import. The library engine 
 
 Frames and PDFs are stored under `D:\VideoAlbumData\storybooks`. Deleting a project removes those generated files only. The source video stays put.
 
-Analysis runs one video at a time and can be cancelled. If you analyze the same file again with the same profile, the saved frames are reused.
+Analysis runs one video at a time and can be cancelled. Candidate frames are cached separately from the highlight choice. Analyzing the same file again with the same profile reuses those candidates. Changing the highlight count, the writing style, or the story writer does not read the video again. Only the selected highlights are sent to Moondream.
 
 ## Local descriptions
 
@@ -51,7 +51,7 @@ Ollama must already be running on this computer. Picture notes use `moondream:la
 - Node.js 24 and npm 11
 - Python 3.12.10 at `C:\Users\pksin\AppData\Local\Programs\Python\Python312\python.exe`
 - FFmpeg and FFprobe 9.1 (WinGet full build)
-- Optional: Ollama, currently with `gemma3:270m` and `moondream:latest`
+- Optional: Ollama, currently with `moondream:latest`, `qwen2.5:3b`, and `gemma3:270m`
 
 Do not reinstall those tools. The project virtualenv is `backend\.venv`, created from the existing Python 3.12 install. PDF pages are drawn with ReportLab and the Windows Georgia and Segoe UI fonts.
 
@@ -63,7 +63,7 @@ From `D:\project\VideoAlbum`:
 backend\.venv\Scripts\python.exe -m pytest backend\tests -q
 ```
 
-The tests generate short clips with FFmpeg. They check import, playback, albums, scene sampling, near-duplicate removal, storybook edits, and PDF page size for every template. They check that `gemma3:270m` is refused for images, that invented essay drafts are discarded, that locked captions survive a rewrite, and that a three-shape clip becomes an essay with Moondream. Personal videos are not used. The older storybook test sets `VIDEOALBUM_NO_VISION_AUTO=1` so it stays on the measurement path.
+The tests generate clips with FFmpeg, including a four-minute clip whose important picture is at the end. They check import, playback, albums, full-duration sampling, near-duplicate removal, highlight reuse, storybook edits, and PDF page size for every template. They check that `gemma3:270m` is refused for images, that invented essay drafts are discarded, that locked captions survive a rewrite, and that a three-shape clip becomes an essay with Moondream. Personal videos are not used. The tests set `VIDEOALBUM_NO_VISION_AUTO=1` except the shapes essay, which asks Moondream to look at the selected frames.
 
 ## Project layout
 

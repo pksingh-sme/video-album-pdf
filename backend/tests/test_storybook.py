@@ -67,15 +67,17 @@ def _wait(client: TestClient, job_id: str) -> dict:
     raise AssertionError(f"job did not finish: {last}")
 
 
-def test_sampling_cap_and_aspect_fit():
+def test_sampling_covers_the_whole_duration_and_aspect_fit():
     times = plan_sample_times(7200, "quick")
-    assert len(times) == 100
     assert times == sorted(times)
-    gaps = [right - left for left, right in zip(times, times[1:])]
-    assert min(gaps) >= 2
+    assert times[0] == 0
+    assert times[-1] > 7000
+    assert times[len(times) // 2] > 2000
+    assert len(times) <= 40
     short = plan_sample_times(26, "detailed")
-    assert len(short) <= 13
-    assert all(right - left >= 2 for left, right in zip(short, short[1:]))
+    assert short[0] == 0
+    assert short[-1] > 20
+    assert len(short) <= 16
     assert _supports_images("gemma3:270m") is False
     assert _supports_images("llava:7b") is True
     width, height = contain(100, 100, 160, 90)

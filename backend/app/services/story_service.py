@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.config import data_dir
 from app.database import SessionLocal
 from app.models import Job, Moment, StoryExport, Storybook, Video, utcnow
-from app.services.analyze import AnalysisCancelled, FrameRecord, analyze_file, apply_highlight_count
+from app.services.analyze import SAMPLER_ID, AnalysisCancelled, FrameRecord, analyze_file, apply_highlight_count
 from app.services.jobs import acquire_job, job_should_stop
 from app.services.pdfbook import PdfMoment, PdfSpec, render_story_pdf
 from app.services.story_ai import latest_narrative, readings_for
@@ -169,12 +169,12 @@ def _run_analysis(storybook_id: int, job_id: str) -> None:
             return
         source = Path(video.path)
         stat = source.stat()
-        fingerprint = f"{stat.st_size}:{stat.st_mtime_ns}:{book.profile}"
+        fingerprint = f"{stat.st_size}:{stat.st_mtime_ns}:{book.profile}:{SAMPLER_ID}"
         existing = db.scalars(select(Moment).where(Moment.storybook_id == book.id)).all()
         if book.fingerprint == fingerprint and existing:
             _reselect(db, book, video.duration or 0)
             book.status = "ready"
-            book.analysis_note = "Reused the previous analysis because the video file has not changed."
+            book.analysis_note = "Reused the saved candidates and applied the highlight count. The video was not read again."
             book.updated_at = utcnow()
             db.commit()
             _finish_job(db, job_id, "done", "Reused the saved frames.")
